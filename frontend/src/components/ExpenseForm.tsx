@@ -2,11 +2,11 @@
  * Form component for adding/editing expenses
  */
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ExpenseFormData } from "../types";
-import { EXPENSE_CATEGORIES } from "../constants/categories";
 import { TextField, SelectBox, Button } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
+import { fetchCategories, createCategory } from "../services/api";
 
 interface ExpenseFormProps {
   initialData?: Partial<ExpenseFormData>;
@@ -21,11 +21,45 @@ export function ExpenseForm({
   onCancel,
   submitLabel = "Add Expense",
 }: ExpenseFormProps) {
+  const [categories, setCategories] = useState<string[]>([]);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+
   const { formData, errors, isSubmitting, handleChange, handleSubmit } =
     useExpenseForm({
       initialData,
       onSubmit,
     });
+
+  const loadCategories = async () => {
+    try {
+      const fetchedCategories = await fetchCategories();
+      setCategories(fetchedCategories.map((c) => c.name));
+    } catch (error) {
+      console.error("Failed to load categories:", error);
+    }
+  };
+
+  const handleAddCategory = async () => {
+    setCategoryError("");
+    if (!newCategoryName.trim()) {
+      setCategoryError("Category name is required");
+      return;
+    }
+    try {
+      await createCategory(newCategoryName.trim());
+      setNewCategoryName("");
+      setShowAddCategory(false);
+      await loadCategories();
+    } catch (error) {
+      setCategoryError("Failed to create category");
+    }
+  };
+
+  useEffect(() => {
+    loadCategories();
+  }, []);
 
   const formStyle: React.CSSProperties = {
     display: "flex",
@@ -39,7 +73,7 @@ export function ExpenseForm({
     marginTop: "0.5rem",
   };
 
-  const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
+  const categoryOptions = categories.map((category) => ({
     value: category,
     label: category,
   }));
@@ -69,15 +103,56 @@ export function ExpenseForm({
         required
       />
 
-      <SelectBox
-        label="Category"
-        options={categoryOptions}
-        value={formData.category}
-        onChange={(e) => handleChange("category", e.target.value)}
-        error={errors.category}
-        fullWidth
-        required
-      />
+      <div>
+        <SelectBox
+          label="Category"
+          options={categoryOptions}
+          value={formData.category}
+          onChange={(e) => handleChange("category", e.target.value)}
+          error={errors.category}
+          fullWidth
+          required
+        />
+        {!showAddCategory ? (
+          <div style={{ marginTop: "8px" }}>
+            <Button
+              type="button"
+              onClick={() => setShowAddCategory(true)}
+              variant="danger"
+              size="small"
+            >
+              + Add New Category
+            </Button>
+          </div>
+        ) : (
+          <div style={{ marginTop: "8px" }}>
+            <TextField
+              label="New Category"
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="Enter category name"
+              error={categoryError}
+            />
+            <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+              <Button type="button" onClick={handleAddCategory} size="small">
+                Add
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setShowAddCategory(false);
+                  setNewCategoryName("");
+                  setCategoryError("");
+                }}
+                size="small"
+                variant="secondary"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <TextField
         label="Date"

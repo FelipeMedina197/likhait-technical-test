@@ -42,6 +42,8 @@ export function SelectBox({
     backgroundColor: COLORS.background.main,
     color: COLORS.text.primary,
     cursor: "pointer",
+    maxHeight: "200px",
+    overflowY: "auto",
   };
 
   const errorStyle: React.CSSProperties = {
